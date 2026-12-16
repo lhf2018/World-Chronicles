@@ -56,6 +56,7 @@ export class Globe {
 
   constructor(canvas, select) {
     this.renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true })
+    this.renderer.setClearColor(0x000000, 0)
     this.camera.position.z = 4
     this.scene.add(this.planet)
     this.select = select

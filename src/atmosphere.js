@@ -106,7 +106,7 @@ export function beacons(sim, routes, uniforms, pixelRatio) {
     geometry.setAttribute(key, new T.Float32BufferAttribute(array, 3))
   }
   const points = new T.Points(geometry, new T.ShaderMaterial({
-    uniforms, blending: T.AdditiveBlending, transparent: true, depthWrite: false,
+    uniforms, blending: T.AdditiveBlending, transparent: true, depthWrite: false, depthTest: true,
     vertexShader: `
       attribute vec3 target, hue, props;
       uniform float clock, night;
@@ -117,16 +117,21 @@ export function beacons(sim, routes, uniforms, pixelRatio) {
           float t = fract(clock*props.y + props.z);
           p = normalize(mix(position,target,t)) * (1.052+.065*sin(t*3.141593));
         }
-        float visibility = smoothstep(.03,.25,(normalMatrix*p).z);
-        tint = hue * visibility * (props.y > 0. ? 1. : .32 + .92*night);
-        gl_PointSize = props.x;
+        // Fade before the limb so square point sprites never sit as black blocks.
+        float visibility = smoothstep(.12,.34,(normalMatrix*p).z);
+        float lamp = props.y > 0. ? 1. : smoothstep(.15, .55, night) * .95;
+        float strength = visibility * lamp;
+        tint = hue * strength;
+        gl_PointSize = strength < .04 ? 0. : props.x * mix(.55, 1., strength);
         gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.);
       }`,
     fragmentShader: `
       varying vec3 tint;
       void main(){
-        float r = length(gl_PointCoord-.5);
-        gl_FragColor = vec4(tint*(exp(-r*7.) + 1.3*exp(-r*r*180.)),1.);
+        float r = length(gl_PointCoord - .5);
+        float glow = exp(-r * 8.) + 1.4 * exp(-r * r * 220.);
+        if (glow < .03 || length(tint) < .02) discard;
+        gl_FragColor = vec4(tint * glow, glow);
       }`
   }))
   points.frustumCulled = false

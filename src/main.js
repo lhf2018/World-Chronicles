@@ -119,9 +119,7 @@ function details() {
         ${cool('天启', c.inspire, '天启 · 科研 +48')}</button>
       <button class="primary" data-action="calm" ${sim.year < c.calm || !sim.warOf(c.id).length ? 'disabled' : ''}>${icon('pact', 16)}
         ${cool('停战', c.calm, '敕令停战')}</button>
-    </div>
-    <div class="powers fury-row">
-      <label>天罚目标
+      <label class="fury-target">天罚目标
         <select id="fury-target">${sim.civs.filter(n => n.id !== c.id).map(n =>
           `<option value="${n.id}">${n.name}</option>`).join('')}</select>
       </label>

@@ -1,13 +1,15 @@
 import { direction, initialSeed, makeWorld, random } from './world.js'
 import { oracles } from './fate.js'
 
+// Spawn targets roughly follow the default atlas: East Asia, Europe,
+// South Asia, North Africa, the Americas, and Oceania.
 export const nations = [
-  ['曦光王朝', '#ffbf50', -.49, .30, 1],
-  ['苍澜联邦', '#58b4ff', .32, .46, 1],
-  ['森语部族', '#58dfa0', .005, -.05, 1],
-  ['赤沙帝国', '#ff785f', -.43, -.43, 1],
-  ['星月王国', '#c698ff', .52, -.27, 1],
-  ['霜狼氏族', '#62dfed', -.24, .48, -1]
+  ['中国', '#e85d4c', -.49, .30, 1],
+  ['俄罗斯', '#5aa6e8', .32, .46, 1],
+  ['印度', '#f0a33a', .005, -.05, 1],
+  ['埃及', '#d4a24c', -.43, -.43, 1],
+  ['澳大利亚', '#3db88a', .52, -.27, 1],
+  ['美国', '#4f7fd6', -.24, .48, -1]
 ]
 export const eras = ['石器时代', '青铜时代', '铁器时代', '古典时代', '航海时代', '工业时代', '信息时代']
 const thresholds = [0, 85, 210, 390, 630, 940, 1350]

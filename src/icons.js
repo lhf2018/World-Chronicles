@@ -39,13 +39,14 @@ const paths = {
   dice: '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="M8 8h.1m7.9 0h.1M12 12h.1M8 16h.1m7.9 0h.1" stroke-width="2.8"/>',
   sun: '<circle cx="12" cy="12" r="4" fill="currentColor"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4M4 4l3 3m10 10 3 3M4 20l3-3M17 7l3-3" stroke-width="2.2"/>'
 }
+// Crest glyphs: China, Russia, India, Egypt, Australia, United States.
 const symbols = [
-  paths.sun,
-  '<path d="M3 11q4-1 7-6 3 5 9 6-4 3-9 0-3 3-7 0ZM3 15q3 3 7 0 5 3 11 0M6 19q2 1 4-1 3 2 7 1"/>',
-  '<path fill="currentColor" d="m12 2 5 7h-3l5 5h-4l5 4H4l5-4H5l5-5H7zM11 18h2v4h-2z"/>',
-  '<path fill="currentColor" d="M12 2q5 4 4 10l3-3q4 10-6 12 3-3-1-8 0 5-3 7Q2 16 7 8l2 4q4-5 3-10Z"/>',
-  '<path fill="currentColor" d="M16 3A9 9 0 1 0 21 15 8 8 0 0 1 16 3Z"/><path d="m18 5 1 3 3 1-3 1-1 3-1-3-3-1 3-1Z" fill="currentColor"/>',
-  '<path d="M12 1v22M3 7l18 10M3 17 21 7M9 4l3 3 3-3M9 20l3-3 3 3M4 11l3-2-1-4m14 6-3-2 1-4M6 19l1-4-3-2m14 6-1-4 3-2"/>'
+  '<path d="M12 3 14 9h6l-5 3.5 2 6L12 15l-5 3.5 2-6L4 9h6z" fill="currentColor"/>',
+  '<path d="M4 18 12 4l8 14H4Zm8-10v7" stroke-width="2"/><circle cx="12" cy="8" r="1.4" fill="currentColor"/>',
+  '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path d="M12 5v14M5 12h14"/>',
+  '<path d="m6 19 6-15 6 15H6Zm3-4h6" stroke-width="1.8"/><path d="M9 9h6" stroke-width="1.4"/>',
+  '<path d="M5 16c2-5 5-8 7-9 2 1 5 4 7 9-3 2-5 3-7 3s-4-1-7-3Z"/><path d="M8 16c1.2-2.4 2.6-3.8 4-4.4 1.4.6 2.8 2 4 4.4"/>',
+  '<path d="m12 3 2.2 6.6H21l-5.4 3.9 2.1 6.5L12 16.4 6.3 20l2.1-6.5L3 9.6h6.8z" fill="currentColor"/>'
 ]
 
 export function icon(name, size = 20) {
