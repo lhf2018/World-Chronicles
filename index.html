@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#060e19">
+  <title>文明纪元 · 全球文明演化模拟器</title>
+</head>
+<body>
+  <canvas id="stars" aria-hidden="true"></canvas>
+  <div class="halo"></div>
+  <canvas id="world" aria-label="三维星球，可拖动旋转、滚轮缩放"></canvas>
+  <div id="markers"></div>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 62 62" width="54" height="54" fill="none" stroke="currentColor">
+        <circle cx="31" cy="31" r="21" stroke-width="1.6"/><circle cx="31" cy="31" r="25" stroke-dasharray="1 3"/>
+        <ellipse cx="31" cy="31" rx="10" ry="21"/><path d="M10 31h42M14 19q17 10 34 0M14 43q17-10 34 0"/>
+        <path d="m31 1 3 26 26 4-26 3-3 27-3-27-26-3 26-4Z" fill="currentColor"/>
+        <path d="m31 23 8 8-8 8-8-8Z" fill="#101f2b"/>
+      </svg>
+      <div><h1>文明纪元</h1><small>WORLD CHRONICLES</small></div>
+    </div>
+    <div id="stats"></div>
+    <nav>
+      <button data-action="new" class="new"><i data-icon="dice"></i><span>新世界</span></button>
+      <button data-action="help" title="玩法说明"><i data-icon="help"></i></button>
+      <button data-action="settings" title="设置"><i data-icon="settings"></i></button>
+    </nav>
+  </header>
+  <aside class="panel roster" id="roster">
+    <div class="heading"><i data-icon="crown"></i><h2>文明一览</h2><button data-action="sort" id="sort"></button></div>
+    <div id="nations"></div>
+  </aside>
+  <aside id="detail" class="panel" hidden></aside>
+  <aside class="panel council">
+    <button data-action="oracle" id="oracle-pulse" class="oracle-pulse" hidden>
+      <i data-icon="moon"></i>神谕显现 · <strong></strong> 等待抉择
+    </button>
+    <button data-action="wonders" class="panorama">
+      <span class="chapter"><i data-icon="wonder"></i>世界奇观</span>
+      <span id="wonder-status"></span>
+      <span class="enter">查看奇观 <i data-icon="arrow"></i></span>
+    </button>
+    <button data-action="diplomacy" class="diplomacy">
+      <i data-icon="pact"></i>外交议会<span id="pact-status"></span><i data-icon="arrow"></i>
+    </button>
+  </aside>
+  <aside class="panel history">
+    <div class="heading"><i data-icon="book"></i><h2>世界编年史</h2><button data-action="history" title="完整编年史"><i data-icon="expand"></i></button></div>
+    <div id="events"></div>
+  </aside>
+  <div class="toolbar panel">
+    <button data-action="night" title="昼夜切换 (N)" aria-pressed="false"><i data-icon="moon"></i></button>
+    <button data-action="in" title="放大"><i data-icon="plus"></i></button>
+    <button data-action="home" title="重置视角 (R)"><i data-icon="home"></i></button>
+    <button data-action="out" title="缩小"><i data-icon="minus"></i></button>
+  </div>
+  <div class="modes panel">
+    <button data-mode="mixed" class="active"><i data-icon="layers"></i>综合</button>
+    <button data-mode="terrain"><i data-icon="terrain"></i>地形</button>
+    <button data-mode="political"><i data-icon="flag"></i>势力</button>
+  </div>
+  <div class="mobile-tools panel">
+    <button data-action="roster" title="文明一览"><i data-icon="crown"></i></button>
+    <button data-action="history" title="世界编年史"><i data-icon="book"></i></button>
+    <button data-action="wonders" title="世界奇观"><i data-icon="wonder"></i></button>
+    <button data-action="diplomacy" title="外交议会"><i data-icon="pact"></i></button>
+  </div>
+  <div class="timeline panel">
+    <div class="date"><i data-icon="clock"></i><span>第 <b id="year"></b> 年</span></div>
+    <button id="toggle" data-action="toggle" title="播放 / 暂停 (空格)"></button>
+    <div id="speeds">
+      <button data-speed="1" class="active">1×</button>
+      <button data-speed="2">2×</button>
+      <button data-speed="5">5×</button>
+      <button data-speed="10">10×</button>
+    </div>
+    <button data-action="step" title="推进一年 (→)"><i data-icon="step"></i></button>
+  </div>
+  <dialog>
+    <div class="heading"><h2></h2><button data-action="close" title="关闭"><i data-icon="close"></i></button></div>
+    <div id="content"></div>
+  </dialog>
+  <div id="loading">正在生成星球 …</div>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
