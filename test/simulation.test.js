@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Simulation, eras, wonders, treatyYears } from '../src/simulation.js'
+import { Simulation, eras, wonders, treatyYears, normalizeWeights, weightShare } from '../src/simulation.js'
 import { settlements } from '../src/landscape.js'
 import { oracles } from '../src/fate.js'
+import { eraPacks, pickNations } from '../src/eras.js'
+import { makeWorld, fromLatLon } from '../src/world.js'
 
 test('globe tiles form a closed sphere with matching shared edges', () => {
   const { cells } = new Simulation(42)
@@ -70,7 +72,7 @@ test('alliances are exclusive, speed up construction and leave a route after exp
   assert.equal(sim.unite(1, 0), true)
   assert.equal(sim.unite(2, 0), false)
   assert.equal(sim.ally(0), sim.civs[1])
-  assert.equal(sim.production(sim.civs[0]), speed * 1.25)
+  assert.ok(Math.abs(sim.production(sim.civs[0]) - speed * 1.25) < 1e-9)
   for (let i = 0; i < treatyYears; i++) {
     if (sim.oracle) sim.resolveOracle(0)
     sim.tick()
@@ -144,7 +146,7 @@ test('a saved game follows the same history after resuming, including blessings'
   original.bless(c)
   original.bless(c)
   assert.equal(c.population, previous * 1.15)
-  c.policy = 2
+  original.setWeights(1, [10, 15, 55, 20])
   const state = JSON.parse(JSON.stringify(original.snapshot()))
   const loaded = new Simulation(state.seed, state)
   for (let i = 0; i < 120; i++) {
@@ -154,4 +156,41 @@ test('a saved game follows the same history after resuming, including blessings'
     loaded.tick()
   }
   assert.deepEqual(loaded.snapshot(), original.snapshot())
+})
+
+test('era packs, nation counts and real maps configure a fresh world', () => {
+  assert.equal(pickNations(eraPacks.classical, 4).length, 4)
+  assert.equal(pickNations(eraPacks.ww2, 12).length, eraPacks.ww2.nations.length)
+  const classical = new Simulation(404, null, { eraPack: 'classical', nationCount: 4, mapType: 'procedural' })
+  assert.equal(classical.civs.length, 4)
+  assert.equal(classical.civs[0].era, eraPacks.classical.startEra)
+  assert.ok(classical.civs.some(c => c.name === '罗马'))
+  const earth = makeWorld(11, 'real')
+  assert.ok(earth.filter(c => c.land).length > 4000)
+  assert.ok(earth.some(c => c.lat > 50 && c.lon > 0 && c.land))
+  const real = new Simulation(88, null, { eraPack: 'ww2', nationCount: 6, mapType: 'real' })
+  assert.equal(real.options.mapType, 'real')
+  assert.equal(real.civs.length, 6)
+  for (const civ of real.civs) {
+    assert.ok(civ.capital !== undefined)
+    assert.equal(normalizeWeights(civ.weights).reduce((a, b) => a + b, 0), 100)
+  }
+  const china = fromLatLon(35, 105)
+  assert.ok(china.length() > .99 && china.length() < 1.01)
+})
+
+test('policy weights sum to 100 and reshape growth vs military', () => {
+  const farm = new Simulation(55, null, { eraPack: 'modern', nationCount: 2 })
+  const steel = new Simulation(55, null, { eraPack: 'modern', nationCount: 2 })
+  farm.setWeights(0, [70, 10, 10, 10])
+  steel.setWeights(0, [10, 10, 10, 70])
+  assert.equal(weightShare(farm.civs[0], 0), .7)
+  assert.ok(farm.strength(steel.civs[0]) > farm.strength(farm.civs[0]) * .9)
+  const snap = farm.snapshot()
+  assert.equal(snap.version, 3)
+  assert.equal(snap.options.nationCount, 2)
+  const resumed = new Simulation(snap.seed, snap)
+  assert.deepEqual(resumed.civs[0].weights, [70, 10, 10, 10])
+  assert.ok(resumed.geography(resumed.civs[0]).land > 0)
+  assert.ok(Number.isFinite(resumed.relation(0, 1)))
 })

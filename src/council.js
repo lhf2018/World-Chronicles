@@ -91,6 +91,6 @@ export function diplomacy(sim, id) {
     </div>`
   }).join('')
   return `${selector(sim, id, 'diplomacy')}
-    <p>同盟 ${treatyYears} 年：科研 +20%、建造 +25%、旱灾互济。宣战会切断商路；红色连线代表战场。军国方针与铁矿强化吞并。</p>
+    <p>同盟 ${treatyYears} 年：科研 +20%、建造 +25%、旱灾互济。宣战会切断商路；红色连线代表战场。军国权重与铁矿强化吞并。</p>
     ${items}`
 }

@@ -1,26 +1,54 @@
-import { direction, initialSeed, makeWorld, random } from './world.js'
+import { fromLatLon, initialSeed, makeWorld, random, toLatLon } from './world.js'
 import { oracles } from './fate.js'
+import { eraPacks, pickNations } from './eras.js'
 
-// Spawn targets roughly follow the default atlas: East Asia, Europe,
-// South Asia, North Africa, the Americas, and Oceania.
-export const nations = [
-  ['中国', '#e85d4c', -.49, .30, 1],
-  ['俄罗斯', '#5aa6e8', .32, .46, 1],
-  ['印度', '#f0a33a', .005, -.05, 1],
-  ['埃及', '#d4a24c', -.43, -.43, 1],
-  ['澳大利亚', '#3db88a', .52, -.27, 1],
-  ['美国', '#4f7fd6', -.24, .48, -1]
-]
 export const eras = ['石器时代', '青铜时代', '铁器时代', '古典时代', '航海时代', '工业时代', '信息时代']
 const thresholds = [0, 85, 210, 390, 630, 940, 1350]
 const discoveries = ['掌握了灌溉技术', '学会了冶炼青铜', '发明了铁制农具', '建立了第一座学堂', '绘制了远洋海图', '建成了蒸汽工厂', '接入了全球通信网']
 export const policies = ['农耕', '开拓', '学术', '军国']
 export const policyHints = [
-  '提高人口自然增长率',
-  '加快领土扩张速度',
-  '加速研究，率先进阶',
-  '强化军力与战争吞并'
+  '人口增长、抗灾与粮产上限',
+  '扩张速度、殖民与边境推进',
+  '科研、文化同化与奇观效率',
+  '军力、战争吞并与动员'
 ]
+export const policyTotal = 100
+export const reformCooldown = 15
+
+export function defaultWeights(bias = 0) {
+  const base = [25, 25, 25, 25]
+  base[bias % 4] += 10
+  base[(bias + 2) % 4] -= 10
+  return normalizeWeights(base)
+}
+
+export function normalizeWeights(weights) {
+  const raw = weights.map(w => Math.max(0, Math.round(Number(w) || 0)))
+  let sum = raw.reduce((a, b) => a + b, 0)
+  if (sum <= 0) return [25, 25, 25, 25]
+  if (sum === policyTotal) return raw
+  // Largest-remainder so UI edits always land on a clean 100.
+  const scaled = raw.map(w => (w * policyTotal) / sum)
+  const floors = scaled.map(Math.floor)
+  let left = policyTotal - floors.reduce((a, b) => a + b, 0)
+  const order = scaled.map((v, i) => [v - floors[i], i]).sort((a, b) => b[0] - a[0])
+  for (let i = 0; i < left; i++) floors[order[i % order.length][1]]++
+  return floors
+}
+
+export function weightShare(civ, i) {
+  const w = civ.weights ?? defaultWeights(civ.id ?? 0)
+  return (w[i] ?? 0) / policyTotal
+}
+
+/** @deprecated kept for older UI references; dominant weight label */
+export function dominantPolicy(civ) {
+  const w = civ.weights ?? defaultWeights(0)
+  return w.indexOf(Math.max(...w))
+}
+
+// Legacy export used by older snapshots / docs.
+export const nations = eraPacks.modern.nations.map(n => [n.name, n.color, n.lat, n.lon])
 export const wonders = [
   { name: '日冕金塔', era: 0, cost: 30, bonus: '人口上限提高 25%', color: '#ffbf54' },
   { name: '云上花园', era: 1, cost: 50, bonus: '免受旱灾，人口增速提高 30%', color: '#72e5ad' },
@@ -36,10 +64,17 @@ export const resources = {
 }
 
 export class Simulation {
-  constructor(seed = initialSeed, saved = null) {
+  constructor(seed = initialSeed, saved = null, options = {}) {
     this.seed = seed
+    this.options = saved?.options ?? {
+      eraPack: options.eraPack ?? 'modern',
+      nationCount: options.nationCount ?? 6,
+      mapType: options.mapType ?? 'procedural'
+    }
+    const pack = eraPacks[this.options.eraPack] ?? eraPacks.modern
+    this.pack = pack
     this.rng = random(seed + 17)
-    this.cells = makeWorld(seed)
+    this.cells = makeWorld(seed, this.options.mapType)
     this.revision = 0
     this.treaties = saved?.treaties ?? []
     this.projects = saved?.projects ?? []
@@ -59,26 +94,37 @@ export class Simulation {
     this.log = []
     this.routes = []
     this.civs = []
+    const roster = pickNations(pack, this.options.nationCount)
     const viable = this.cells.filter(c => c.land && !c.peak && !c.coast && c.biome !== 'snow')
-    for (const [name, color, x, y, sign] of nations) {
+    const soft = this.cells.filter(c => c.land && !c.peak && c.biome !== 'snow')
+    for (const nation of roster) {
       const id = this.civs.length
-      const target = direction(x, y, sign)
+      const target = fromLatLon(nation.lat, nation.lon)
       const score = c => c.p.distanceTo(target) + this.civs.reduce((cost, b) =>
         cost + 4 * Math.max(0, .52 - c.p.distanceTo(this.cells[b.capital].p)), 0)
-      const capital = viable.filter(c => c.owner < 0).reduce((a, b) => score(a) < score(b) ? a : b)
+      const pool = viable.filter(c => c.owner < 0)
+      const fallback = soft.filter(c => c.owner < 0)
+      const candidates = pool.length ? pool : fallback
+      const capital = candidates.reduce((a, b) => score(a) < score(b) ? a : b)
       const civ = this.hydrate({
+        name: nation.name, color: nation.color, lat: nation.lat, lon: nation.lon,
         capital: capital.id, cities: [capital.id], land: [], frontier: [],
-        population: 1350 + this.rng() * 800, science: 0, era: 0, policy: id % 4,
-        blessing: 0, expansion: 0, discovered: -1
+        population: pack.startPop + this.rng() * pack.startPop * .35,
+        science: pack.startScience, era: pack.startEra,
+        weights: defaultWeights(id),
+        blessing: 0, expansion: 0, discovered: pack.startEra - 1
       }, id)
       this.civs.push(civ)
       this.claim(civ, capital)
       this.event(civ, 'flag', '建立了第一座城邦')
     }
+    const expandRounds = Math.max(8, 22 - this.civs.length)
     for (const civ of this.civs) {
-      for (let i = 0; i < 19; i++) this.expand(civ)
+      for (let i = 0; i < expandRounds; i++) this.expand(civ)
     }
-    if (seed === initialSeed) {
+    const bootClassic = seed === initialSeed && this.options.eraPack === 'modern' &&
+      this.options.mapType === 'procedural' && this.civs.length === 6
+    if (bootClassic) {
       this.booting = true
       while (this.year < 86) this.tick()
       this.booting = false
@@ -87,11 +133,20 @@ export class Simulation {
   }
 
   hydrate(raw, id) {
-    const [name, color] = nations[id]
+    const fallback = this.pack?.nations?.[id] ?? eraPacks.modern.nations[id] ??
+      { name: `文明 ${id + 1}`, color: '#8aa4c8', lat: 0, lon: 0 }
+    const name = raw.name ?? fallback.name
+    const color = raw.color ?? fallback.color
     for (const i of raw.land ?? []) this.cells[i].owner = id
     const land = raw.land ?? []
+    let weights = raw.weights
+    if (!weights && raw.policy !== undefined) weights = defaultWeights(raw.policy)
+    if (!weights) weights = defaultWeights(id)
+    weights = normalizeWeights(weights)
     return {
       id, name, color,
+      lat: raw.lat ?? fallback.lat,
+      lon: raw.lon ?? fallback.lon,
       capital: raw.capital,
       cities: [...raw.cities],
       land: [...land],
@@ -100,7 +155,9 @@ export class Simulation {
       population: raw.population,
       science: raw.science ?? 0,
       era: raw.era ?? 0,
-      policy: raw.policy ?? 0,
+      weights,
+      policy: dominantPolicy({ weights, id }),
+      reform: raw.reform ?? 0,
       blessing: raw.blessing ?? 0,
       inspire: raw.inspire ?? 0,
       fury: raw.fury ?? 0,
@@ -119,9 +176,69 @@ export class Simulation {
   }
 
   snapshot() {
-    const { seed, year, routes, log, treaties, projects, wars, winter, oracle, oracleCool } = this
+    const { seed, year, routes, log, treaties, projects, wars, winter, oracle, oracleCool, options } = this
     const civs = this.civs.map(c => ({ ...c, frontier: [...c.frontier] }))
-    return { seed, year, routes, log, civs, rng: this.rng.state(), treaties, projects, wars, winter, oracle, oracleCool }
+    return {
+      version: 3, seed, year, routes, log, civs, options,
+      rng: this.rng.state(), treaties, projects, wars, winter, oracle, oracleCool
+    }
+  }
+
+  setWeights(id, next) {
+    const civ = this.civs[id]
+    if (!civ || this.year < civ.reform) return false
+    civ.weights = normalizeWeights(next)
+    civ.policy = dominantPolicy(civ)
+    civ.reform = this.year + reformCooldown
+    this.event(civ, 'flag', '调整国家发展权重')
+    return true
+  }
+
+  relation(a, b) {
+    if (a === b) return 100
+    if (this.atWar(a, b)) return -75
+    if (this.treaty(a)?.pair.includes(b)) return 80
+    let score = 0
+    if (this.routes.some(r => r.includes(a) && r.includes(b))) score += 28
+    const borders = this.borderTiles(a, b).length + this.borderTiles(b, a).length
+    score -= Math.min(25, borders * .35)
+    score += Math.min(15, (this.civs[a].era + this.civs[b].era) * .8)
+    return Math.max(-100, Math.min(100, Math.round(score)))
+  }
+
+  geography(civ) {
+    const biomes = {}
+    let coast = 0, rivers = 0
+    for (const id of civ.land) {
+      const c = this.cells[id]
+      biomes[c.biome] = (biomes[c.biome] || 0) + 1
+      if (c.coast) coast++
+      if (c.downstream !== undefined) rivers++
+    }
+    const capital = civ.capital !== undefined ? this.cells[civ.capital] : null
+    const pos = capital ? toLatLon(capital.p) : { lat: civ.lat, lon: civ.lon }
+    return {
+      capital: capital ? { lat: pos.lat, lon: pos.lon, biome: capital.biome } : null,
+      biomes, coast, rivers,
+      iron: this.stock(civ.id, 'iron'),
+      gold: this.stock(civ.id, 'gold'),
+      spice: this.stock(civ.id, 'spice'),
+      land: civ.land.length
+    }
+  }
+
+  autoWeights(civ) {
+    if (this.year < civ.reform || this.year % 35 !== civ.id % 35) return
+    const w = [...civ.weights]
+    const wars = this.warOf(civ.id).length
+    if (wars) { w[3] += 6; w[1] += 2; w[0] -= 4; w[2] -= 4 }
+    else if (civ.unrest > 55) { w[0] += 5; w[3] -= 3; w[1] -= 2 }
+    else if (civ.era < eras.length - 1 && civ.science < thresholds[civ.era + 1] * .7) {
+      w[2] += 5; w[3] -= 2; w[1] -= 3
+    } else if (civ.frontier.size > 12) { w[1] += 5; w[2] -= 3; w[0] -= 2 }
+    else if (this.pack?.id === 'ww2') { w[3] += 3; w[0] -= 3 }
+    civ.weights = normalizeWeights(w)
+    civ.policy = dominantPolicy(civ)
   }
 
   stock(id, kind) {
@@ -148,16 +265,18 @@ export class Simulation {
   strength(civ) {
     const iron = this.stock(civ.id, 'iron')
     const war = this.warOf(civ.id).length
+    const military = weightShare(civ, 3)
     return (Math.sqrt(civ.population / 900) + civ.military * .08 + civ.era * 1.1 + iron * .55) *
-      (civ.policy === 3 ? 1.45 : 1) *
+      (1 + .45 * military) *
       (civ.golden > this.year ? 1.2 : 1) *
       (civ.dark > this.year ? .72 : 1) *
-      (1 + Math.min(.35, war * .08))
+      (1 + Math.min(.35, war * .08)) *
+      (this.pack?.warBias ?? 1)
   }
 
   culture(civ) {
     return civ.cities.length * 4 + civ.science * .04 + this.stock(civ.id, 'spice') * 3 +
-      (civ.golden > this.year ? 12 : 0) + civ.prestige * .05
+      (civ.golden > this.year ? 12 : 0) + civ.prestige * .05 + weightShare(civ, 2) * 8
   }
 
   score(civ) {
@@ -253,7 +372,8 @@ export class Simulation {
         if (this.warOf(civ.id).length >= 2) continue
         const foe = this.weakestNeighbor(civ.id)
         if (!foe || this.atWar(civ.id, foe.id)) continue
-        if (this.strength(civ) > this.strength(foe) * 1.18 && this.rng() < .55) {
+        const aggression = .35 + weightShare(civ, 3) * .45 + ((this.pack?.warBias ?? 1) - 1) * .25
+        if (this.strength(civ) > this.strength(foe) * 1.18 && this.rng() < aggression) {
           this.declareWar(civ.id, foe.id, '发动征服战争')
           break
         }
@@ -282,7 +402,8 @@ export class Simulation {
     return (1 + .09 * civ.cities.length + Math.min(1, civ.population / 90000) + gold * .08) *
       (this.treaty(civ.id) ? 1.25 : 1) *
       (civ.golden > this.year ? 1.2 : 1) *
-      (this.winter ? .85 : 1)
+      (this.winter ? .85 : 1) *
+      (1 + weightShare(civ, 2) * .2)
   }
 
   commission(id, type) {
@@ -448,7 +569,7 @@ export class Simulation {
         war.heat = Math.max(0, war.heat - .2)
         continue
       }
-      const rolls = 1 + Math.floor(Math.abs(ra - rb) / 4) + (attacker.policy === 3 ? 1 : 0)
+      const rolls = 1 + Math.floor(Math.abs(ra - rb) / 4) + (weightShare(attacker, 3) > .35 ? 1 : 0)
       let took = 0
       for (let n = 0; n < rolls; n++) {
         if (this.rng() > .42 + Math.min(.35, (ra - rb) / 18)) continue
@@ -643,16 +764,19 @@ export class Simulation {
       const capacity = (civ.fertility * 185 + civ.cities.length * 600 + gold * 220) *
         (1 + civ.era * .6 + links * .12) * (this.owns(id, 0) ? 1.25 : 1)
       const garden = this.owns(id, 1) || civ.garden > this.year
-      const growth = (.028 + (civ.policy === 0 ? .012 : 0) + spice * .002) *
+      const farm = weightShare(civ, 0), expand = weightShare(civ, 1)
+      const scholar = weightShare(civ, 2), military = weightShare(civ, 3)
+      const growth = (.028 + .012 * farm + spice * .002) *
         (garden ? 1.3 : 1) *
         (civ.golden > this.year ? 1.25 : 1) *
         (civ.dark > this.year ? .7 : 1) *
         (this.winter ? .75 : 1) *
         (this.warOf(id).length ? .92 : 1)
-      civ.population *= 1 + growth * (1 - civ.population / Math.max(capacity, 1))
+      const farmCap = 1 + farm * .12
+      civ.population *= 1 + growth * (1 - civ.population / Math.max(capacity * farmCap, 1))
       const crystal = this.owns(id, 4) || (ally && this.owns(ally.id, 4))
       const research = .71 + this.rng() * .5 + links * .06 + spice * .05 +
-        (civ.policy === 2 ? .38 : 0) - (civ.policy === 3 ? .12 : 0)
+        .38 * scholar - .12 * military
       civ.science += research * (ally ? 1.2 : 1) * (this.owns(id, 2) ? 1.35 : 1) *
         (crystal ? 1.4 : 1) * (civ.golden > this.year ? 1.3 : 1) * (civ.dark > this.year ? .65 : 1)
       if (civ.science >= thresholds[civ.era + 1]) {
@@ -661,14 +785,16 @@ export class Simulation {
         this.event(civ, 'science', `迈入${eras[civ.era]}`)
         if (this.rng() < .35) this.beginAge(civ, 'golden', 30, '时代更迭，黄金时代开启')
       }
-      civ.military += .15 + iron * .05 + (civ.policy === 3 ? .25 : 0) + (this.warOf(id).length ? .2 : 0)
+      civ.military += .15 + iron * .05 + .25 * military + (this.warOf(id).length ? .2 : 0)
       civ.prestige += .08 + links * .02 + (civ.golden > this.year ? .15 : 0)
       civ.unrest += (this.warOf(id).length ? 1.2 : 0) + (civ.dark > this.year ? .8 : 0) +
-        (civ.population > capacity * .95 ? .6 : 0) - (civ.golden > this.year ? .7 : 0) - .15
+        (civ.population > capacity * .95 ? .6 : 0) - (civ.golden > this.year ? .7 : 0) -
+        farm * .2 - .15
       civ.unrest = Math.max(0, civ.unrest)
       if (civ.unrest > 88 && this.rng() < .08) this.revolt(civ)
+      this.autoWeights(civ)
 
-      const pace = .62 + this.rng() * .34 + (civ.policy === 1 ? .44 : 0) + (civ.policy === 3 ? .2 : 0)
+      const pace = .62 + this.rng() * .34 + .44 * expand + .2 * military
       civ.expansion += pace * (this.building(id) ? .5 : 1) * (this.owns(id, 3) ? 1.5 : 1) *
         (this.warOf(id).length ? .75 : 1)
       while (civ.expansion >= 1) {

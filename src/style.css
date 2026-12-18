@@ -225,6 +225,49 @@ button.active, .primary {
 .affairs span { color: #d5dce6; margin-left: auto; font-size: 12px }
 .policies { margin-top: 12px }
 #detail p { font-size: 12px }
+#detail .hint { margin: 6px 0 10px; font-size: 11px; color: var(--dim) }
+.detail-tabs {
+  display: flex; gap: 2px; margin: 0 12px 8px; padding: 4px;
+  background: #071018aa; border-radius: 8px; border: 1px solid #ab936433;
+}
+.detail-tabs button {
+  flex: 1; height: 28px; border-radius: 6px; font-size: 12px; color: var(--dim); letter-spacing: .5px;
+}
+.detail-tabs button.active { color: #fff; background: color-mix(in srgb, var(--c) 28%, #1a2a3c); }
+.detail-body { padding-bottom: 4px }
+.weight-bars { display: grid; gap: 8px; margin-bottom: 14px }
+.weight-row { display: grid; grid-template-columns: 1fr minmax(0, 1fr) 28px; gap: 8px; align-items: center; margin: 0 }
+.weight-row span { display: flex; flex-direction: column; font-size: 13px; color: #e8eef6 }
+.weight-row small { font-size: 10px; color: var(--dim); letter-spacing: 0; font-weight: 400 }
+.weight-row input[type="range"] { width: 100%; accent-color: var(--c, var(--gold)) }
+.weight-row b { text-align: right; font-size: 13px; color: var(--gold) }
+.weight-preview { display: flex; height: 8px; border-radius: 99px; overflow: hidden; background: #0a1520; margin: 4px 0 2px }
+.weight-preview i { display: block; min-width: 2px }
+.weight-bars .primary { width: 100%; margin-top: 4px }
+.diplo-list { display: grid; gap: 6px; margin-bottom: 12px }
+.diplo-row {
+  display: grid; grid-template-columns: 28px 1fr auto auto; gap: 8px; align-items: center;
+  padding: 6px 8px; border-radius: 8px; background: #0a152099; border: 1px solid #ab936429;
+}
+.diplo-row .crest { width: 24px }
+.diplo-row b { color: var(--gold); font-size: 14px }
+.diplo-row em { font-style: normal; color: var(--dim); font-size: 11px; min-width: 3.5em; text-align: right }
+.civ-log { display: grid; gap: 8px; margin-bottom: 10px }
+.civ-log time { display: block; color: var(--gold); font-size: 11px; margin-bottom: 2px }
+.civ-log span { font-size: 12px; color: #c5d0db; line-height: 1.5 }
+.wizard fieldset { border: 1px solid #ab936440; border-radius: 8px; margin: 0 0 14px; padding: 10px 12px 12px }
+.wizard legend { padding: 0 6px; color: var(--gold); font: 650 13px var(--serif); letter-spacing: 1px }
+.chip-row { display: grid; gap: 8px }
+.chip-row.counts { grid-template-columns: repeat(5, 1fr) }
+.chip { display: block; margin: 0; cursor: pointer }
+.chip input { position: absolute; opacity: 0; pointer-events: none }
+.chip span {
+  display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 8px;
+  border: 1px solid #ab936445; background: #08121ccc; color: #e8eef6; font-size: 14px;
+}
+.chip small { color: var(--dim); font-size: 11px; line-height: 1.45 }
+.chip input:checked + span { border-color: var(--gold); background: #ebca8718; box-shadow: inset 0 0 0 1px #ebca8733 }
+.chip-row.counts .chip span { align-items: center; padding: 10px 0; font: 650 15px var(--serif) }
 .primary { border: 1px solid #dfbe795c; border-radius: 5px; padding: 10px; width: calc(100% - 36px) }
 dialog { width: min(425px, 94vw); padding: 0; background: #0c1928; margin: auto }
 dialog::backdrop { background: #010712ad; backdrop-filter: blur(5px) }
@@ -236,6 +279,7 @@ input[type="checkbox"] { width: 18px; height: 18px }
 form .primary { width: 100% }
 .archive { margin: -10px }
 dialog.wide { width: min(540px, 94vw) }
+dialog.wide:has(.wizard) { width: min(480px, 94vw) }
 .wide #content { padding: 16px 20px }
 .wide p { font-size: 13px; margin-bottom: 12px }
 .chooser, .option { display: flex; gap: 13px; align-items: center }

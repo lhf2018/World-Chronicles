@@ -68,6 +68,61 @@ export function direction(x, y, sign = 1) {
   return new Vector3(x, y, sign * Math.sqrt(1 - x * x - y * y))
 }
 
+/** Earth lat/lon (degrees) → unit sphere. y = north, lon 0 faces +z. */
+export function fromLatLon(lat, lon) {
+  const φ = lat * Math.PI / 180
+  const λ = lon * Math.PI / 180
+  return new Vector3(Math.cos(φ) * Math.sin(λ), Math.sin(φ), Math.cos(φ) * Math.cos(λ))
+}
+
+export function toLatLon(p) {
+  const y = Math.max(-1, Math.min(1, p.y))
+  return {
+    lat: Math.asin(y) * 180 / Math.PI,
+    lon: Math.atan2(p.x, p.z) * 180 / Math.PI
+  }
+}
+
+// Soft ellipses approximating major landmasses for the "real Earth" map.
+const earthLand = [
+  { lat: 10, lon: 20, rx: 32, ry: 38 },      // Africa
+  { lat: 48, lon: 15, rx: 28, ry: 16 },      // Europe
+  { lat: 55, lon: 90, rx: 55, ry: 22 },      // Siberia
+  { lat: 35, lon: 95, rx: 42, ry: 24 },      // China / East Asia
+  { lat: 22, lon: 78, rx: 22, ry: 18 },      // India
+  { lat: 15, lon: 105, rx: 18, ry: 14 },     // SE Asia
+  { lat: 45, lon: -100, rx: 38, ry: 28 },    // North America
+  { lat: 62, lon: -140, rx: 28, ry: 14 },    // Alaska / NW Canada
+  { lat: 20, lon: -100, rx: 16, ry: 14 },    // Mexico / Central
+  { lat: -12, lon: -58, rx: 24, ry: 38 },    // South America
+  { lat: -25, lon: 134, rx: 22, ry: 17 },    // Australia
+  { lat: -42, lon: 172, rx: 10, ry: 12 },    // New Zealand
+  { lat: 72, lon: -40, rx: 20, ry: 12 },     // Greenland
+  { lat: 65, lon: -40, rx: 12, ry: 8 },      // Iceland fringe
+  { lat: 36, lon: 138, rx: 10, ry: 8 },      // Japan
+  { lat: 55, lon: -4, rx: 10, ry: 9 },       // British Isles
+  { lat: -2, lon: 118, rx: 18, ry: 10 },     // Indonesia
+  { lat: -80, lon: 0, rx: 180, ry: 14 }      // Antarctica
+]
+
+function lonDelta(a, b) {
+  let d = Math.abs(a - b) % 360
+  if (d > 180) d = 360 - d
+  return d
+}
+
+function earthElevation(lat, lon, noise, p) {
+  let land = -0.12
+  for (const c of earthLand) {
+    const dx = lonDelta(lon, c.lon) / c.rx
+    const dy = Math.abs(lat - c.lat) / c.ry
+    const d = Math.hypot(dx, dy)
+    land = Math.max(land, 0.09 - d * 0.11)
+  }
+  const rough = noise(p, 9) * .04 + noise(p, 19) * .022
+  return land + rough + (Math.abs(lat) > 78 ? 0.08 : 0)
+}
+
 // Starting atlas has a central strait. Other seeds generate fresh continents.
 const atlas = [
   [-.5, .31, .37], [-.66, .57, .32], [-.36, .67, .26], [-.71, .02, .23],
@@ -107,21 +162,33 @@ function rivers(cells) {
   }
 }
 
-export function makeWorld(seed) {
+export function makeWorld(seed, mapType = 'procedural') {
   const cells = grid(random(36))
   const rng = random(seed), noise = noiseField(rng)
+  const real = mapType === 'real'
+  const classicAtlas = !real && seed === initialSeed
   for (const c of cells) {
     const p = c.p
-    let e = noise(p, 2.45) * .33 + noise(p, 5.5) * .15 - .055
-    if (seed === initialSeed && p.z > .02) {
-      e = Math.max(...atlas.map(([origin, r]) => r - p.distanceTo(origin))) - .043
+    const { lat, lon } = toLatLon(p)
+    let e
+    if (real) {
+      e = earthElevation(lat, lon, noise, p)
+    } else {
+      e = noise(p, 2.45) * .33 + noise(p, 5.5) * .15 - .055
+      if (classicAtlas && p.z > .02) {
+        e = Math.max(...atlas.map(([origin, r]) => r - p.distanceTo(origin))) - .043
+      }
+      const rough = noise(p, 9) * .092 + noise(p, 19) * .053 + noise(p, 36) * .027
+      e = Math.max(e + rough, Math.abs(p.y) - .942 + rough * .42)
     }
-    const rough = noise(p, 9) * .092 + noise(p, 19) * .053 + noise(p, 36) * .027
-    c.elevation = Math.max(e + rough, Math.abs(p.y) - .942 + rough * .42)
+    c.elevation = e
     c.land = c.elevation > 0
+    c.lat = lat
+    c.lon = lon
     const cold = Math.abs(p.y) + noise(p, 6, 7) * .12
     const dry = noise(p, 4, 8) - Math.abs(p.y) * .24 +
-      (seed === initialSeed && p.z > 0 && p.y < -.21 && p.x < -.12 ? .6 : 0)
+      (classicAtlas && p.z > 0 && p.y < -.21 && p.x < -.12 ? .6 : 0) +
+      (real && Math.abs(lat) < 25 && Math.abs(lon - 20) < 25 ? .35 : 0)
     const ridge = Math.abs(noise(p, 5, 12) + noise(p, 12) * .22)
     c.peak = c.land && c.elevation > .055 && ridge < .125 && cold < .94
     c.biome = !c.land ? 'ocean' : cold > .825 ? 'snow' : c.peak ? 'mountain' :
