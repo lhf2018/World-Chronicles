@@ -348,7 +348,7 @@ function showCouncil(view, id = selected ?? 0) {
 function visit(project) {
   if (!project || project.owner < 0) return
   select(project.owner)
-  globe.zoom = 2.25
+  globe.zoom = 4.8
   globe.layout()
   globe.lookAtCell(project.site)
 }
